@@ -61,8 +61,13 @@ class PutNearEnv(MiniGridEnv):
 
     N: number of objects.
 
-    - `MiniGrid-PutNear-6x6-N2-v0`
-    - `MiniGrid-PutNear-8x8-N3-v0`
+    - `MiniGrid-PutNear-6x6-N2-v1`
+    - `MiniGrid-PutNear-8x8-N3-v1`
+
+    In v1, a drop only counts as success while the target object is still in
+    the grid. In v0, the agent could toggle an empty target box away and still
+    earn the reward by dropping the object near where the box used to be. The
+    v0 IDs are retired.
 
     """
 
@@ -191,7 +196,15 @@ class PutNearEnv(MiniGridEnv):
 
         # If successfully dropping an object near the target
         if action == self.actions.drop and preCarrying:
-            if self.grid.get(ox, oy) is preCarrying:
+            # The target must still be at its position: toggling an empty
+            # target box removes it from the grid
+            target = self.grid.get(tx, ty)
+            target_present = (
+                target is not None
+                and target.type == self.target_type
+                and target.color == self.target_color
+            )
+            if self.grid.get(ox, oy) is preCarrying and target_present:
                 if abs(ox - tx) <= 1 and abs(oy - ty) <= 1:
                     reward = self._reward()
             terminated = True

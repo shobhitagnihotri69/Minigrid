@@ -621,3 +621,42 @@ def test_fourrooms_goal_position(goal_pos):
         assert goals[0] == goal_pos
     assert tuple(goal.init_pos) == goals[0]
     assert tuple(goal.cur_pos) == goals[0]
+
+
+@pytest.mark.parametrize(
+    "last_actions, success",
+    [
+        ([Actions.right, Actions.drop], True),
+        ([Actions.toggle, Actions.drop], False),
+    ],
+    ids=["drop-near-box", "drop-after-toggling-box-away"],
+)
+def test_putnear_drop_needs_target_in_grid(last_actions, success):
+    """Toggling the empty target box away should not let a later drop succeed"""
+    env = gym.make("MiniGrid-PutNear-6x6-N2-v1")
+    env.reset(seed=0)
+    unwrapped = env.unwrapped
+    assert unwrapped.mission == "put the blue key near the purple box"
+
+    # Pick up the blue key, then face the purple box from the cell below it
+    actions = [Actions.left, Actions.forward, Actions.forward, Actions.left]
+    actions += [Actions.pickup, Actions.left, Actions.forward, Actions.forward]
+    actions += [Actions.left, Actions.forward]
+    for action in actions:
+        _, reward, terminated, truncated, _ = env.step(action)
+        assert reward == 0 and not terminated and not truncated
+    assert unwrapped.carrying.type == "key"
+    assert tuple(unwrapped.front_pos) == tuple(unwrapped.target_pos)
+
+    for action in last_actions:
+        _, reward, terminated, truncated, _ = env.step(action)
+
+    assert terminated and not truncated
+    target = unwrapped.grid.get(*unwrapped.target_pos)
+    if success:
+        assert reward > 0
+        assert target.type == "box" and target.color == "purple"
+    else:
+        assert reward == 0
+        assert target.type == "key"
+    env.close()
